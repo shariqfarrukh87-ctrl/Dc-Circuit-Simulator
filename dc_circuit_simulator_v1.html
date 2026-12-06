@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DC Circuit Simulator - Version 1</title>
+<style>
+  :root { --ink:#172033; --muted:#64748b; --line:#cbd5e1; --blue:#2563eb; --panel:#f8fafc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Arial, sans-serif; color:var(--ink); background:#eef2f7; }
+  .app { max-width:1100px; margin:28px auto; padding:0 16px 32px; }
+  header { margin-bottom:18px; }
+  h1 { margin:0 0 6px; font-size:26px; }
+  .sub { color:var(--muted); margin:0; line-height:1.5; }
+  .layout { display:grid; grid-template-columns:250px 1fr; gap:16px; align-items:start; }
+  .panel { background:white; border:1px solid #dbe3ed; border-radius:14px; padding:16px; box-shadow:0 2px 8px #0f172a0a; }
+  h2 { font-size:17px; margin:0 0 12px; }
+  .tools { display:grid; gap:8px; }
+  .tool, button { border:1px solid #cbd5e1; border-radius:9px; background:white; padding:10px 12px; cursor:pointer; font-weight:600; color:var(--ink); }
+  .tool { text-align:left; }
+  .tool.active { border-color:var(--blue); background:#eff6ff; color:#1d4ed8; outline:2px solid #bfdbfe; }
+  button.primary { background:var(--blue); border-color:var(--blue); color:white; }
+  button:hover, .tool:hover { filter:brightness(.97); }
+  .hint { font-size:13px; line-height:1.5; color:var(--muted); margin:12px 0 0; }
+  .grid-wrap { overflow:auto; border:1px solid #dbe3ed; border-radius:12px; background-color:#fff;
+    background-image:radial-gradient(#cbd5e1 1px, transparent 1px); background-size:22px 22px; padding:14px; }
+  .circuit { min-width:570px; width:100%; height:auto; display:block; }
+  .wire { stroke:#334155; stroke-width:3; fill:none; stroke-linecap:round; }
+  .node { fill:#334155; }
+  .slot { fill:#eff6ff; stroke:#2563eb; stroke-width:2; rx:8; cursor:pointer; }
+  .slot:hover { fill:#dbeafe; }
+  .slot-label { font-size:12px; fill:#1e40af; font-weight:bold; pointer-events:none; }
+  .symbol { font-size:15px; font-weight:bold; fill:#0f172a; text-anchor:middle; dominant-baseline:middle; pointer-events:none; }
+  .node-label { font-size:13px; fill:#475569; }
+  .controls { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:14px; }
+  label { display:block; font-size:13px; color:#475569; margin-bottom:5px; }
+  input { width:100%; padding:9px; border:1px solid #cbd5e1; border-radius:8px; font-size:15px; }
+  .actions { display:flex; gap:9px; margin-top:14px; flex-wrap:wrap; }
+  .results { margin-top:16px; }
+  .result-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .result { background:#f8fafc; border:1px solid #e2e8f0; padding:12px; border-radius:9px; }
+  .result small { display:block; color:var(--muted); margin-bottom:5px; }
+  .result strong { font-size:19px; }
+  .equations { margin-top:12px; padding:12px; background:#f8fafc; border-radius:9px; font-family:Consolas,monospace; font-size:13px; line-height:1.7; overflow-wrap:anywhere; }
+  .status { margin-top:10px; font-size:13px; color:#475569; min-height:18px; }
+  @media(max-width:760px) { .layout { grid-template-columns:1fr; } .controls { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>DC Circuit Simulator</h1>
+    <p class="sub">Version 1 · One DC source, two series resistors, ground and connecting wires</p>
+  </header>
+
+  <div class="layout">
+    <aside class="panel">
+      <h2>Component tools</h2>
+      <div class="tools" id="tools">
+        <button class="tool active" data-tool="source">🔋 DC voltage source</button>
+        <button class="tool" data-tool="resistor">▱ Resistor</button>
+        <button class="tool" data-tool="ground">⏚ Ground</button>
+        <button class="tool" data-tool="wire">〰 Wire</button>
+      </div>
+      <p class="hint">Choose a tool, then click a blue position on the grid. The first version has fixed connection positions so the solver can focus on a one-source, two-resistor series circuit.</p>
+      <p class="hint"><b>Supported positions:</b> source, R1, R2 and ground. Wires form the shown series loop.</p>
+    </aside>
+
+    <main>
+      <section class="panel">
+        <h2>Circuit grid</h2>
+        <div class="grid-wrap">
+          <svg class="circuit" viewBox="0 0 700 300" role="img" aria-label="Series circuit grid with a voltage source, two resistors and ground">
+            <!-- connecting wires -->
+            <path class="wire" d="M120 115 H205 M285 115 H365 M445 115 H525 M565 115 H625 V235 H120 V155"/>
+            <path class="wire" d="M120 115 V155"/>
+            <!-- source and component placement slots -->
+            <rect class="slot" data-slot="source" x="80" y="155" width="80" height="52"/>
+            <rect class="slot" data-slot="r1" x="205" y="89" width="80" height="52"/>
+            <rect class="slot" data-slot="r2" x="365" y="89" width="80" height="52"/>
+            <rect class="slot" data-slot="ground" x="525" y="89" width="80" height="52"/>
+            <text class="slot-label" x="120" y="225" text-anchor="middle">Source slot</text>
+            <text class="slot-label" x="245" y="158" text-anchor="middle">R1 slot</text>
+            <text class="slot-label" x="405" y="158" text-anchor="middle">R2 slot</text>
+            <text class="slot-label" x="565" y="158" text-anchor="middle">Ground slot</text>
+            <circle class="node" cx="120" cy="115" r="4"/><text class="node-label" x="105" y="98">Node 1</text>
+            <circle class="node" cx="325" cy="115" r="4"/><text class="node-label" x="305" y="98">Node 2</text>
+            <circle class="node" cx="625" cy="235" r="4"/><text class="node-label" x="635" y="240">0 V</text>
+            <g id="placed">
+              <text class="symbol" data-symbol="source" x="120" y="181">+ DC −</text>
+              <text class="symbol" data-symbol="r1" x="245" y="115">R1</text>
+              <text class="symbol" data-symbol="r2" x="405" y="115">R2</text>
+              <text class="symbol" data-symbol="ground" x="565" y="115">⏚</text>
+            </g>
+          </svg>
+        </div>
+
+        <div class="controls">
+          <div><label for="voltage">Source voltage (V)</label><input id="voltage" type="number" min="0" step="any" value="12"></div>
+          <div><label for="r1">R1 resistance (Ω)</label><input id="r1" type="number" min="0.000001" step="any" value="1000"></div>
+          <div><label for="r2">R2 resistance (Ω)</label><input id="r2" type="number" min="0.000001" step="any" value="2000"></div>
+        </div>
+        <div class="actions">
+          <button class="primary" id="run">▶ Run nodal analysis</button>
+          <button id="reset">Reset circuit</button>
+        </div>
+        <div class="status" id="status" aria-live="polite">Ready. Default circuit: 12 V, R1 = 1 kΩ, R2 = 2 kΩ.</div>
+      </section>
+
+      <section class="panel results">
+        <h2>Simulation results</h2>
+        <div class="result-grid" id="results">
+          <div class="result"><small>Node 1 voltage</small><strong>—</strong></div>
+          <div class="result"><small>Node 2 voltage</small><strong>—</strong></div>
+          <div class="result"><small>Current through R1</small><strong>—</strong></div>
+          <div class="result"><small>Current through R2</small><strong>—</strong></div>
+          <div class="result"><small>Source branch current</small><strong>—</strong></div>
+          <div class="result"><small>Ground node voltage</small><strong>0 V</strong></div>
+        </div>
+        <div class="equations" id="equations">Run the circuit to see the nodal equation and calculated values.</div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<script>
+  // 1. Keep track of the currently selected placement tool.
+  let selectedTool = "source";
+  const statusBox = document.getElementById("status");
+
+  document.querySelectorAll(".tool").forEach(button => {
+    button.addEventListener("click", () => {
+      selectedTool = button.dataset.tool;
+      document.querySelectorAll(".tool").forEach(item => item.classList.remove("active"));
+      button.classList.add("active");
+      statusBox.textContent = `Selected ${selectedTool}. Click a blue slot on the grid.`;
+    });
+  });
+
+  // 2. A slot accepts only the component type intended for that position.
+  const allowedTool = { source: "source", r1: "resistor", r2: "resistor", ground: "ground" };
+  const slotText = { source: "+ DC −", r1: "R1", r2: "R2", ground: "⏚" };
+
+  document.querySelectorAll(".slot").forEach(slot => {
+    slot.addEventListener("click", () => {
+      const position = slot.dataset.slot;
+      if (selectedTool === "wire") {
+        statusBox.textContent = "The wires are already connected in this starter series layout.";
+        return;
+      }
+      if (allowedTool[position] !== selectedTool) {
+        statusBox.textContent = `This position needs a ${allowedTool[position]}. Choose the matching tool.`;
+        return;
+      }
+      const symbol = document.querySelector(`[data-symbol="${position}"]`);
+      symbol.textContent = slotText[position];
+      statusBox.textContent = `${position === "r1" || position === "r2" ? position.toUpperCase() : position} placed in its grid position.`;
+    });
+  });
+
+  // 3. Solve the supported topology using nodal analysis.
+  function runSimulation() {
+    const V = Number(document.getElementById("voltage").value);
+    const R1 = Number(document.getElementById("r1").value);
+    const R2 = Number(document.getElementById("r2").value);
+
+    if (!Number.isFinite(V) || V < 0 || !Number.isFinite(R1) || R1 <= 0 ||
+        !Number.isFinite(R2) || R2 <= 0) {
+      statusBox.textContent = "Enter a source voltage of 0 or more and positive resistor values.";
+      return;
+    }
+
+    // Node 1 is fixed by the ideal source. Apply KCL at Node 2:
+    // (V2 - V1)/R1 + V2/R2 = 0
+    const V1 = V;
+    const V2 = (V1 / R1) / ((1 / R1) + (1 / R2));
+    const I_R1 = (V1 - V2) / R1;
+    const I_R2 = V2 / R2;
+    const I_source = I_R1;
+
+    const fmtV = n => `${n.toFixed(4)} V`;
+    const fmtI = n => `${(n * 1000).toFixed(4)} mA`;
+
+    const values = [
+      ["Node 1 voltage", fmtV(V1)],
+      ["Node 2 voltage", fmtV(V2)],
+      ["Current through R1", fmtI(I_R1)],
+      ["Current through R2", fmtI(I_R2)],
+      ["Source branch current", fmtI(I_source)],
+      ["Ground node voltage", "0 V"]
+    ];
+
+    document.getElementById("results").innerHTML = values.map(([label, value]) =>
+      `<div class="result"><small>${label}</small><strong>${value}</strong></div>`
+    ).join("");
+
+    document.getElementById("equations").innerHTML =
+      `KCL at Node 2:<br>` +
+      `(V₂ − V₁)/R₁ + V₂/R₂ = 0<br>` +
+      `V₂ = (V₁/R₁) ÷ (1/R₁ + 1/R₂)<br>` +
+      `V₁ = ${V1} V, R₁ = ${R1} Ω, R₂ = ${R2} Ω<br>` +
+      `V₂ = ${V2.toFixed(6)} V<br>` +
+      `I_R1 = (V₁ − V₂)/R₁ = ${I_R1.toFixed(8)} A<br>` +
+      `I_R2 = V₂/R₂ = ${I_R2.toFixed(8)} A<br>` +
+      `KCL check: I_R1 − I_R2 = ${(I_R1 - I_R2).toExponential(2)} A`;
+
+    statusBox.textContent = "Simulation complete. Node voltages and branch currents have been calculated.";
+  }
+
+  document.getElementById("run").addEventListener("click", runSimulation);
+
+  // 4. Restore the starter circuit and clear old results.
+  document.getElementById("reset").addEventListener("click", () => {
+    document.getElementById("voltage").value = 12;
+    document.getElementById("r1").value = 1000;
+    document.getElementById("r2").value = 2000;
+    document.querySelector('[data-symbol="source"]').textContent = "+ DC −";
+    document.querySelector('[data-symbol="r1"]').textContent = "R1";
+    document.querySelector('[data-symbol="r2"]').textContent = "R2";
+    document.querySelector('[data-symbol="ground"]').textContent = "⏚";
+    document.getElementById("results").innerHTML =
+      `<div class="result"><small>Node 1 voltage</small><strong>—</strong></div>
+       <div class="result"><small>Node 2 voltage</small><strong>—</strong></div>
+       <div class="result"><small>Current through R1</small><strong>—</strong></div>
+       <div class="result"><small>Current through R2</small><strong>—</strong></div>
+       <div class="result"><small>Source branch current</small><strong>—</strong></div>
+       <div class="result"><small>Ground node voltage</small><strong>0 V</strong></div>`;
+    document.getElementById("equations").textContent = "Run the circuit to see the nodal equation and calculated values.";
+    statusBox.textContent = "Circuit reset to its default values.";
+  });
+</script>
+</body>
+</html>

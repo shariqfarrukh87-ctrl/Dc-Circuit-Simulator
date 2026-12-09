@@ -48,6 +48,18 @@ Result:
 
 The basic styling was generated successfully.
 The interface includes styled buttons, a circuit
-grid area, and a results section.
+grid area, and a results section Along with some additional components.
 
  Status: Successful – tested in browser. Expected interface displayed correctly
+
+ ## Prompt 3 - Java Script Functionality 
+ Create Java Script for my DC Simulator.
+ Read my provided Pdf and make little modifications as I said earlier 
+ Use Nodal Analysis, Error Detection system and Mixed circuit 
+ Solver algorithm, Make my simulator look like professiona
+
+ Result:
+ The Java Script was successfully generated with little errors
+ which need to be fixed
+
+ Status : Successful Calculations.

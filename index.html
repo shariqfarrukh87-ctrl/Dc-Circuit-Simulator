@@ -1,38 +1,232 @@
- 
-<!DOCTYPE html>
+ <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DC Circuit Simulator</title>
+    <title>DC Circuit Studio</title>
     <link rel="stylesheet" href="style.css">
 </head>
-
 <body>
 
-    <h1>DC Circuit Simulator</h1>
-
-    <p>Build and solve DC circuits using nodal analysis.</p>
-
-    <div id="toolbar">
-        <button>Add Voltage Source</button>
-        <button>Add Resistor</button>
-        <button>Add Ground</button>
-        <button>Add Wire</button>
+<header class="topbar">
+    <div class="brand">
+        <div class="brand-icon">∿</div>
+        <div>
+            <h1>DC Circuit Studio</h1>
+            <small>DC Circuit Simulator</small>
+        </div>
     </div>
 
-    <div id="circuit-grid">
-        <!-- Circuit components will appear here -->
+    <div class="top-actions">
+        <button id="undoBtn" title="Undo">↶ Undo</button>
+        <button id="redoBtn" title="Redo">↷ Redo</button>
+        <button id="saveBtn">Save</button>
+        <button id="loadBtn">Load</button>
+        <button id="runBtn" class="run-button">▶ Run Simulation</button>
+
+        <div class="theme-control">
+            <span class="theme-icon" title="Theme">☾</span>
+            <select id="themeSelect" aria-label="Choose theme">
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+                <option value="system">System</option>
+            </select>
+        </div>
+        <input type="file" id="loadInput" accept=".json" hidden>
     </div>
+</header>
 
-    <button id="run-button">Run Simulation</button>
+<div class="app-layout">
 
-    <div id="results">
-        <h2>Simulation Results</h2>
-        <p>Node voltages and branch currents will appear here.</p>
-    </div>
+    <!-- LEFT COMPONENT LIBRARY -->
+    <aside class="sidebar left-sidebar">
+        <div class="panel-heading">
+            <h2>Components</h2>
+            <p>Click a component to place it</p>
+        </div>
 
-    <script src="script.js"></script>
+        <div class="component-group">
+            <h3>Basic Components</h3>
 
+            <button class="library-item" data-type="resistor">
+                <span class="library-symbol resistor-symbol">─/\/\/─</span>
+                <span>Resistor</span>
+            </button>
+
+            <button class="library-item" data-type="voltage">
+                <span class="library-symbol source-symbol">＋</span>
+                <span>DC Voltage Source</span>
+            </button>
+
+            <button class="library-item" data-type="current">
+                <span class="library-symbol current-symbol">→</span>
+                <span>DC Current Source</span>
+            </button>
+
+            <button class="library-item" data-type="ground">
+                <span class="library-symbol ground-symbol">⏚</span>
+                <span>Ground</span>
+            </button>
+
+            <button class="library-item" data-type="switch">
+                <span class="library-symbol">─o/ o─</span>
+                <span>Switch</span>
+            </button>
+        </div>
+
+        <div class="component-group">
+            <h3>Semiconductor</h3>
+
+            <button class="library-item" data-type="diode">
+                <span class="library-symbol">─▷|─</span>
+                <span>Diode (Visual)</span>
+            </button>
+
+            <button class="library-item" data-type="opamp">
+                <span class="library-symbol">▷</span>
+                <span>Op-Amp (Visual)</span>
+            </button>
+        </div>
+
+        <div class="library-help">
+            <strong>Quick tip</strong>
+            <p>Select a component, then click on the grid to place it.</p>
+        </div>
+    </aside>
+
+    <!-- CENTER WORKSPACE -->
+    <main class="workspace">
+
+        <div class="toolbar">
+            <div class="tool-group">
+                <button class="tool-button active" data-tool="select" title="Select and move">
+                    ↖ Select
+                </button>
+                <button class="tool-button" data-tool="wire" title="Draw wire">
+                    ╱ Wire
+                </button>
+                <button id="rotateBtn" class="tool-button" title="Rotate selected component">
+                    ↻ Rotate
+                </button>
+                <button id="deleteBtn" class="tool-button danger" title="Delete selected item">
+                    ✕ Delete
+                </button>
+            </div>
+
+            <div class="tool-group">
+                <button id="zoomOutBtn" class="tool-button">−</button>
+                <span id="zoomLabel">100%</span>
+                <button id="zoomInBtn" class="tool-button">+</button>
+                <button id="gridBtn" class="tool-button">Grid: ON</button>
+            </div>
+        </div>
+
+        <div class="canvas-scroll" id="canvasScroll">
+            <div id="circuitCanvas" class="circuit-canvas">
+
+                <svg id="wireLayer" class="wire-layer"
+                     width="2400" height="1600"
+                     viewBox="0 0 2400 1600">
+                </svg>
+
+                <div id="componentLayer" class="component-layer"></div>
+
+                <div id="emptyMessage" class="empty-message">
+                    <div class="empty-icon">＋</div>
+                    <h2>Start Building Your Circuit</h2>
+                    <p>Select a component from the left library and click on the grid.</p>
+                </div>
+
+            </div>
+        </div>
+
+        <div class="statusbar">
+            <span id="statusText">Ready. Select a component to begin.</span>
+            <span>DC Circuit Studio | Grid: 20 px</span>
+        </div>
+
+    </main>
+
+    <!-- RIGHT PROPERTIES PANEL -->
+    <aside class="sidebar right-sidebar">
+
+        <div class="panel-heading">
+            <h2>Properties</h2>
+            <p>Selected component settings</p>
+        </div>
+
+        <div id="noSelection" class="no-selection">
+            <div class="empty-icon">⌖</div>
+            <p>Select a component to view its properties.</p>
+        </div>
+
+        <div id="propertiesContent" hidden>
+
+            <div class="property-section">
+                <label>Component</label>
+                <div id="propertyName" class="component-name">Resistor</div>
+            </div>
+
+            <div class="property-section" id="valueSection">
+                <label for="componentValue">Component Value</label>
+                <div class="input-with-unit">
+                    <input type="number" id="componentValue" min="0" step="any">
+                    <span id="valueUnit">Ω</span>
+                </div>
+            </div>
+
+            <div class="property-section" id="switchSection" hidden>
+                <label>Switch State</label>
+                <select id="switchState">
+                    <option value="closed">Closed</option>
+                    <option value="open">Open</option>
+                </select>
+            </div>
+
+            <div class="property-section">
+                <label>Rotation</label>
+                <div id="rotationValue">0°</div>
+            </div>
+
+            <button id="applyBtn" class="primary-button">
+                Apply Changes
+            </button>
+
+            <button id="propertyDeleteBtn" class="secondary-button danger-text">
+                Delete Component
+            </button>
+
+        </div>
+
+        <div class="results-section">
+            <div class="results-heading">
+                <h2>Simulation Results</h2>
+                <span class="result-indicator"></span>
+            </div>
+
+            <div id="resultMessage" class="result-message">
+                Run the simulation to see results.
+            </div>
+
+            <div id="resultsContent" hidden>
+
+                <h3>Node Voltages</h3>
+                <div id="nodeResults" class="result-list"></div>
+
+                <h3>Branch Currents</h3>
+                <div id="currentResults" class="result-list"></div>
+
+                <h3>Power Table</h3>
+                <div id="powerResults" class="result-list"></div>
+
+            </div>
+        </div>
+
+    </aside>
+
+</div>
+
+<script src="script.js"></script>
 </body>
 </html>
+

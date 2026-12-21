@@ -1,4 +1,4 @@
- <!DOCTYPE html>
+  <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -18,9 +18,9 @@
     </div>
 
     <div class="top-actions">
-        <button id="undoBtn" title="Undo">↶ Undo</button>
-        <button id="redoBtn" title="Redo">↷ Redo</button>
-        <button id="saveBtn">Save</button>
+        <button id="undoBtn" title="Undo (Ctrl+Z)">↶ Undo</button>
+        <button id="redoBtn" title="Redo (Ctrl+Y)">↷ Redo</button>
+        <button id="saveBtn" title="Save circuit (Ctrl+S)">Save</button>
         <button id="loadBtn">Load</button>
         <button id="runBtn" class="run-button">▶ Run Simulation</button>
 
@@ -54,7 +54,7 @@
             </button>
 
             <button class="library-item" data-type="voltage">
-                <span class="library-symbol source-symbol">＋</span>
+                <span class="library-symbol source-symbol"><span class="pol-plus-text">+</span><span class="pol-minus-text">−</span></span>
                 <span>DC Voltage Source</span>
             </button>
 
@@ -75,22 +75,43 @@
         </div>
 
         <div class="component-group">
-            <h3>Semiconductor</h3>
+            <h3>Semiconductor Components</h3>
 
             <button class="library-item" data-type="diode">
                 <span class="library-symbol">─▷|─</span>
-                <span>Diode (Visual)</span>
+                <span>Diode</span>
             </button>
 
+            </div>
+
+        <div class="component-group">
+            <h3>Measurement</h3>
+
+            <button class="library-item" data-type="voltmeter">
+                <span class="library-symbol meter-symbol">V</span>
+                <span>Voltmeter</span>
+            </button>
+
+            <button class="library-item" data-type="ammeter">
+                <span class="library-symbol meter-symbol">A</span>
+                <span>Ammeter</span>
+            </button>
+
+            <p class="meter-help">Voltmeter: connect in parallel (across a part). Ammeter: connect in series (in the wire path). Red + terminal reads positive.</p>
+        </div>
+
+        <div class="component-group">
+            <h3>Integrated Circuits</h3>
+
             <button class="library-item" data-type="opamp">
-                <span class="library-symbol">▷</span>
-                <span>Op-Amp (Visual)</span>
+                <span class="library-symbol opamp-library-symbol">▷</span>
+                <span>Operational Amplifier</span>
             </button>
         </div>
 
         <div class="library-help">
             <strong>Quick tip</strong>
-            <p>Select a component, then click on the grid to place it.</p>
+            <p>Select a component to place it. Choose Wire, then drag from a terminal or grid point to a destination. Connected wires follow components when moved or rotated. On sources and meters, the red terminal is + and the blue terminal is −.</p>
         </div>
     </aside>
 
@@ -102,14 +123,17 @@
                 <button class="tool-button active" data-tool="select" title="Select and move">
                     ↖ Select
                 </button>
-                <button class="tool-button" data-tool="wire" title="Draw wire">
+                <button class="tool-button" data-tool="wire" title="Drag from a start point to a destination">
                     ╱ Wire
                 </button>
-                <button id="rotateBtn" class="tool-button" title="Rotate selected component">
+                <button id="rotateBtn" class="tool-button" title="Rotate selected component (R)">
                     ↻ Rotate
                 </button>
                 <button id="deleteBtn" class="tool-button danger" title="Delete selected item">
                     ✕ Delete
+                </button>
+                <button id="clearAllBtn" class="tool-button clear-all" title="Remove everything from the grid (can be undone)">
+                    🗑 Clear All
                 </button>
             </div>
 
@@ -134,7 +158,7 @@
                 <div id="emptyMessage" class="empty-message">
                     <div class="empty-icon">＋</div>
                     <h2>Start Building Your Circuit</h2>
-                    <p>Select a component from the left library and click on the grid.</p>
+                    <p>Select a component from the left library to place it, or choose Wire and drag to connect points.</p>
                 </div>
 
             </div>
@@ -142,7 +166,7 @@
 
         <div class="statusbar">
             <span id="statusText">Ready. Select a component to begin.</span>
-            <span>DC Circuit Studio | Grid: 20 px</span>
+            <span>R: Rotate · Del: Delete · Ctrl+Z/Y: Undo/Redo · Ctrl+S: Save · Space: Flip switch</span>
         </div>
 
     </main>
@@ -210,6 +234,11 @@
 
             <div id="resultsContent" hidden>
 
+                <div id="meterSection" hidden>
+                    <h3>Meter Readings</h3>
+                    <div id="meterResults" class="result-list"></div>
+                </div>
+
                 <h3>Node Voltages</h3>
                 <div id="nodeResults" class="result-list"></div>
 
@@ -229,4 +258,3 @@
 <script src="script.js"></script>
 </body>
 </html>
-

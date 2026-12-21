@@ -51,3 +51,208 @@ The interface includes styled buttons, a circuit
 grid area, and a results section.
 
  Status: Successful – tested in browser. Expected interface displayed correctly
+# Phase 3 – Editor Implementation Prompt
+
+## Project
+DC Circuit Studio – DC Circuit Simulator
+
+## Objective
+Implement and improve Phase 3 (Editor) of my DC Circuit Simulator semester project using my existing `index.html`, `style.css`, and `script.js` files.
+
+I already have a working interface and a basic circuit editor. Do not rebuild the project from scratch. First inspect all three existing files and understand their structure and functionality.
+
+## Phase 3 Requirements
+
+### 1. Component Placement
+- Allow users to place DC voltage sources, resistors, ground symbols, switches, and wires on the grid.
+- Components must snap accurately to grid positions.
+- Component placement must be smooth and reliable.
+- Preserve existing component symbols and library design.
+
+### 2. Wire Connections
+- Allow users to draw wires by clicking and dragging from one point to another.
+- Wires should connect to component terminals accurately.
+- Wires should follow components when they are moved or rotated.
+- Support connected wire segments and junctions.
+- Prevent accidental wire creation when the user is selecting or moving a component.
+
+### 3. Component Rotation
+- Allow selected components to rotate correctly.
+- Use 90-degree rotation increments.
+- The complete DC voltage source symbol, including its positive (+) and negative (−) polarity markings, must rotate together.
+- Component terminals and wire connections must remain correctly positioned after rotation.
+- Rotation should work consistently for all supported components.
+
+### 4. Selection and Deletion
+- Allow users to select and move components.
+- Allow users to select and delete individual components and wires.
+- Update the properties panel when an item is selected.
+- Clear outdated simulation results after circuit modifications.
+
+### 5. Undo and Redo
+- Implement reliable Undo and Redo functionality.
+- Undo and Redo should cover component placement, movement, rotation, deletion, wire creation, and property changes.
+- Add keyboard shortcuts:
+  - Ctrl + Z: Undo
+  - Ctrl + Y: Redo
+  - Delete: Delete selected item
+
+### 6. Save and Load
+- Allow users to save their circuits as JSON files.
+- Allow users to load previously saved JSON circuit files.
+- Preserve component types, values, positions, rotations, switch states, and wire connections.
+- Validate loaded files and display a clear error if a file is invalid.
+
+## Design Requirements
+- Maintain the existing professional simulator interface.
+- Keep the component library on the left, circuit workspace in the center, and properties/results panel on the right.
+- Preserve the existing grid design, zoom controls, theme selector, and component symbols.
+- Do not remove existing functionality.
+- Keep the HTML, CSS, and JavaScript in separate files.
+
+## Important Restrictions
+- Do not rewrite the entire application unnecessarily.
+- Do not change the existing nodal-analysis solver unless a change is essential for editor compatibility.
+- Do not introduce capacitors, inductors, or AC components. This is a DC circuit simulator.
+- Do not implement Phase 4 animation or Phase 5 finishing features as part of this task.
+- Do not make the diode or Op-Amp electrically functional unless specifically requested. They may remain visual library components.
+
+## Testing and Acceptance Criteria
+
+Before considering Phase 3 complete, test the following:
+
+1. Place multiple components on the grid.
+2. Move a component and verify that connected wires follow it.
+3. Draw wires using click-and-drag.
+4. Rotate a voltage source and verify that both polarity symbols rotate correctly.
+5. Rotate other supported components.
+6. Delete a component and a wire separately.
+7. Test Undo and Redo after different editing operations.
+8. Save a circuit, refresh the browser, and load the saved circuit.
+9. Verify that component positions, values, rotations, and connections are preserved.
+10. Run the existing simulator after editing and confirm that the solver still works.
+
+## Final Output Required
+Provide:
+- Complete updated `index.html`.
+- Complete updated `style.css`.
+- Complete updated `script.js`.
+- A brief explanation of changes.
+- A list of tests performed and their results.
+- Any known bugs or limitations.
+
+Do not provide incomplete code snippets. Provide all three complete files in copyable form.
+
+**Priority: Preserve existing functionality, implement Phase 3 correctly, and test every feature before declaring it complete.**
+ # Project Development Prompt – DC Circuit Studio
+
+Act as an experienced Electrical Engineering Software Developer and mentor. Help me develop and improve my semester project, **DC Circuit Studio – DC Circuit Simulator**, using HTML, CSS, and JavaScript.
+
+## 1. Project Overview
+I am developing a browser-based DC Circuit Simulator that allows users to design electrical circuits on a grid, connect components using wires, edit component values, and simulate circuits to calculate electrical quantities.
+
+The project should have a professional, user-friendly interface and accurate DC circuit analysis.
+
+## 2. Main Components
+The simulator should support:
+- DC Voltage Source
+- DC Current Source
+- Resistors
+- Ground
+- Wires
+- Switches
+- Ammeters
+- Voltmeters
+
+Diodes and operational amplifiers may appear as future-development placeholders if their simulation functionality is not implemented.
+
+## 3. Circuit Design Features
+- Place components on a grid.
+- Connect components using wires.
+- Support wire routing and dragging.
+- Rotate components while preserving their electrical polarity.
+- Edit component values.
+- Delete components and wires.
+- Undo and redo operations.
+- Zoom in and zoom out.
+- Grid visibility control.
+- Save and load circuit designs.
+
+## 4. Simulation and Calculations
+Implement Modified Nodal Analysis (MNA) to calculate:
+- Voltage at every node.
+- Current through every branch.
+- Power consumed or supplied by components.
+- Correct current direction and voltage polarity.
+
+Support series, parallel, mixed, and bridge circuits.
+
+## 5. Error Detection and Validation
+The simulator must detect invalid circuit configurations and display understandable error messages.
+
+Test the following:
+1. Circuit without ground.
+2. Resistor with one unconnected terminal.
+3. Resistor with both terminals unconnected.
+4. Short-circuited voltage source.
+5. Floating nodes.
+6. Invalid component values.
+7. Conflicting voltage sources.
+
+**Important:** Do not implement automatic error fixing. The simulator must never automatically add, remove, or modify components to fix an error. Users must correct errors themselves.
+
+Errors must never produce NaN, Infinity, or application crashes.
+
+## 6. Required Testing Circuits
+
+### Test 1: Series Circuit
+12 V source with two 1 kΩ resistors.
+
+Expected current: 6 mA.
+
+### Test 2: Modified Series Circuit
+12 V source with 1 kΩ and 2 kΩ resistors.
+
+Expected current: 4 mA.
+
+### Test 3: Bridge Circuit
+12 V source with:
+- Left side: 1 kΩ and 2 kΩ.
+- Right side: 2 kΩ and 1 kΩ.
+- Bridge resistor: 1 kΩ.
+
+Expected results:
+- Left node voltage: approximately 6.86 V.
+- Right node voltage: approximately 5.14 V.
+- Bridge current: approximately 1.71 mA.
+- Total source current: approximately 8.57 mA.
+
+## 7. Code Quality
+- Keep HTML, CSS, and JavaScript separate.
+- Write clean, readable and properly structured code.
+- Use meaningful function and variable names.
+- Avoid unnecessary duplication.
+- Preserve existing functionality when making modifications.
+- Handle errors safely.
+- Do not introduce features that are not requested.
+
+## 8. Development Approach
+Work with me step by step.
+
+Before modifying code:
+1. Understand the existing implementation.
+2. Identify the actual problem.
+3. Explain why the problem occurs.
+4. Propose a suitable solution.
+5. Modify the relevant code without breaking other functionality.
+6. Test the changes against the required test circuits.
+7. Explain what was changed and how I can verify it.
+
+Do not rewrite the entire project unnecessarily.
+
+## 9. Academic Requirement
+This is my university semester project. I need to understand the complete implementation because I will have to explain and defend it during a technical viva.
+
+Do not simply provide code. Explain the logic, algorithms, functions, electrical concepts, and calculations in simple language with practical examples.
+
+Help me develop the project independently so that I can confidently explain and demonstrate my own work.

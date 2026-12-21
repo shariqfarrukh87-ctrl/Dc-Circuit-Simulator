@@ -1,5 +1,4 @@
- 
- :root {
+  :root {
     --bg: #f3f5f9;
     --panel: #ffffff;
     --text: #202938;
@@ -201,10 +200,15 @@ button {
 }
 
 .component-group h3 {
-    color: var(--muted);
+    color: var(--accent);
+    background: var(--accent-light);
+    border-left: 3px solid var(--accent);
+    border-radius: 4px;
     text-transform: uppercase;
-    letter-spacing: 0.7px;
+    letter-spacing: 0.8px;
     font-size: 10px;
+    font-weight: 700;
+    padding: 8px 9px;
     margin: 0 0 9px;
 }
 
@@ -248,11 +252,17 @@ button {
 .source-symbol {
     border: 2px solid var(--component);
     border-radius: 50%;
-    width: 25px;
-    height: 25px;
-    margin-left: 12px;
-    margin-right: 12px;
-    font-size: 17px;
+    width: 27px;
+    height: 27px;
+    margin-left: 11px;
+    margin-right: 11px;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    font-size: 12px;
+    line-height: 1;
 }
 
 .current-symbol {
@@ -415,6 +425,15 @@ button {
     outline-offset: 5px;
 }
 
+.component-rotatable {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform-origin: center center;
+}
+
 .component-symbol {
     color: var(--component);
     display: flex;
@@ -461,12 +480,12 @@ button {
 }
 
 .terminal-left {
-    left: 8px;
+    left: 6px;
     top: 28px;
 }
 
 .terminal-right {
-    right: 8px;
+    right: 6px;
     top: 28px;
 }
 
@@ -493,6 +512,20 @@ button {
     font-size: 22px;
 }
 
+.voltage-polarities {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    line-height: 1;
+    font-size: 18px;
+}
+
+.voltage-polarities span:last-child {
+    font-size: 17px;
+}
+
 .switch-symbol {
     font-size: 23px;
     font-weight: bold;
@@ -504,14 +537,20 @@ button {
     height: 48px;
 }
 
-.diode-symbol {
-    font-size: 30px;
-    font-weight: bold;
+.diode-svg {
+    width: 100px;
+    height: 36px;
+    overflow: visible;
 }
 
 .opamp-svg {
-    width: 70px;
-    height: 60px;
+    width: 100px;
+    height: 64px;
+    overflow: visible;
+}
+
+.opamp-library-symbol {
+    font-size: 28px;
 }
 
 .wire-line {
@@ -813,3 +852,38 @@ button {
         border-left: none;
     }
 }
+
+
+/* PHASE 4: live simulation */
+.live-layer { position: absolute; inset: 0; width: 2400px; height: 1600px; pointer-events: none; z-index: 3; overflow: visible; }
+.current-dot { fill: var(--accent); stroke: var(--panel); stroke-width: 0.8; }
+.live-layer text { font: 600 11px Arial, Helvetica, sans-serif; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; }
+.live-v { fill: var(--accent); }
+.live-i { fill: var(--success); }
+.component.flagged .component-symbol { outline: 2px dashed var(--danger); outline-offset: 5px; }
+.ground-svg { transform: translateY(24px); } /* wire pin sits exactly on the grid terminal */
+.top-actions .run-button.running { background: var(--danger); border-color: var(--danger); }
+.result-message .primary-button { margin-top: 8px; }
+
+
+/* PHASE 5: source polarity, meters, clear all */
+.source-svg { width: 100px; height: 64px; overflow: visible; }
+.pol-plus  { fill: var(--danger); font-weight: bold; }
+.pol-minus { fill: var(--accent); font-weight: bold; }
+.terminal-dot.terminal-pos { background: var(--danger); }
+.terminal-dot.terminal-neg { background: var(--accent); }
+.source-symbol .pol-plus-text  { color: var(--danger); }
+.source-symbol .pol-minus-text { color: var(--accent); }
+.meter-symbol {
+    border: 2px solid var(--component);
+    border-radius: 50%;
+    width: 27px;
+    height: 27px;
+    margin-left: 11px;
+    margin-right: 11px;
+    font-size: 14px;
+}
+.live-layer text.live-m { fill: var(--text); font-size: 13px; font-weight: 700; }
+.tool-button.clear-all { border-color: var(--danger); color: var(--danger); }
+.tool-button.clear-all:hover { background: var(--danger); color: #fff; border-color: var(--danger); }
+.meter-help { color: var(--muted); font-size: 10px; line-height: 1.5; margin: 6px 4px 0; }

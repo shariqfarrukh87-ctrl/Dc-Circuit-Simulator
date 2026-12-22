@@ -1,4 +1,4 @@
-  :root {
+   :root {
     --bg: #f3f5f9;
     --panel: #ffffff;
     --text: #202938;
@@ -887,3 +887,15 @@ button {
 .tool-button.clear-all { border-color: var(--danger); color: var(--danger); }
 .tool-button.clear-all:hover { background: var(--danger); color: #fff; border-color: var(--danger); }
 .meter-help { color: var(--muted); font-size: 10px; line-height: 1.5; margin: 6px 4px 0; }
+/* Added component terminals and Check My Answer */
+.terminal-opamp-plus { top: 46px; left: 6px; }
+.answer-checker { border-top: 1px solid var(--border); margin-top: 18px; padding-top: 14px; }
+.answer-checker label { display:block; color:var(--muted); font-size:11px; margin:8px 0 5px; }
+.answer-checker select, .answer-checker input { width:100%; min-width:0; padding:9px; border:1px solid var(--border); border-radius:6px; background:var(--bg); color:var(--text); font-size:12px; }
+.answer-input-row { display:flex; gap:6px; }
+.answer-input-row input { flex:1; }
+.answer-input-row select { width:70px; }
+.answer-checker button { width:100%; margin-top:9px; padding:9px; border:1px solid var(--accent); border-radius:6px; background:var(--accent); color:white; font-size:12px; }
+.answer-checker p { font-size:11px; line-height:1.5; color:var(--muted); }
+.answer-checker .answer-correct { color:var(--success); font-weight:700; }
+.answer-checker .answer-incorrect { color:var(--danger); font-weight:700; }

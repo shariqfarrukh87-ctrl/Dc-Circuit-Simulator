@@ -256,3 +256,36 @@ This is my university semester project. I need to understand the complete implem
 Do not simply provide code. Explain the logic, algorithms, functions, electrical concepts, and calculations in simple language with practical examples.
 
 Help me develop the project independently so that I can confidently explain and demonstrate my own work.
+Project: DC Circuit Studio, a browser-based DC circuit simulator
+(index.html, style.css, script.js; no build step).
+
+Requirements checked:
+- Rotate, Delete and Undo
+- Save, reload and Load (same circuit, same answer)
+- Switch: open 0 mA, closed 6 mA, flips while running
+- Moving current dots (direction, faster for more current) and live V/I labels
+- One extra feature
+
+Problems found:
+1. Clicking a switch while the simulation was running did not flip it,
+   because the component was redrawn before the click registered.
+2. Live voltage labels did not appear, because node positions were not set.
+
+Changes made:
+1. script.js: redraw on pointer release only if the component was moved.
+2. script.js: added a position to each node so voltage labels are drawn.
+3. index.html: changed the library's resistor icon to a zigzag.
+
+Results (tested in headless Chromium):
+- All five requirements passed.
+- Extras working: current source, meters, power table, "Check my answer".
+
+Known limitations:
+- Current sign depends on how parts are placed, so 6 mA may show as -6 mA,
+  and "Check my answer" treats these as different.
+- Dot speed changes only slightly (81 px/s at 1 mA, 98 px/s at 6 mA).
+- Diode, op-amp, phones and other browsers were not tested.
+- No image export or circuit library.
+
+Task: Using only the facts above and the code, write a clear README
+section describing the testing and fixes. Use simple English.

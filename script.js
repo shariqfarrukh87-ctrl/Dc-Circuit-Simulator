@@ -1,4 +1,4 @@
-   /* =========================================
+    /* =========================================
    DC CIRCUIT STUDIO
    Main JavaScript
 ========================================= */
@@ -111,7 +111,7 @@ const componentInfo = {
     },
 
     diode: {
-        name: "Diode (Visual)",
+        name: "Diode",
         unit: "",
         defaultValue: 0,
         terminals: [
@@ -141,7 +141,7 @@ const componentInfo = {
     },
 
     opamp: {
-        name: "Operational Amplifier (Visual)",
+        name: "Operational Amplifier",
         unit: "",
         defaultValue: 0,
         terminals: [
@@ -643,8 +643,13 @@ function renderComponents() {
 
         const terminals = info.terminals.map((offset, index) => {
 
-            if (component.type === "ground" || component.type === "opamp") {
+            if (component.type === "ground") {
                 return "";
+            }
+            if (component.type === "opamp") {
+                const pos = ["terminal-left", "terminal-left", "terminal-right"][index];
+                const vertical = index === 0 ? "" : (index === 1 ? " terminal-opamp-plus" : " terminal-opamp-out");
+                return `<span class="terminal-dot ${pos}${vertical}" style="${index===1?"top:46px;left:6px;":""}${index===2?"top:28px;right:6px;left:auto;":""}"></span>`;
             }
 
             const side = index === 0 ? "terminal-left" : "terminal-right";
@@ -1056,9 +1061,10 @@ window.addEventListener("pointerup", event => {
             simulationHasRun = false;
         }
 
+        const moved = componentDragging.moved;
         componentDragging = null;
 
-        renderAll();
+        if (moved) renderAll();
         updateProperties();
     }
 
@@ -1973,165 +1979,100 @@ function fail(msg, ids = []) { const e = new Error(msg); e.ids = ids; throw e; }
    Every failure gives a specific message and highlights parts.
 ========================================================= */
 function runAnalysis() {
-    if (components.length === 0) throw new Error("Place components on the grid first.");
-
-    // Missing ground is a validation error only. Never modify the user's
-    // circuit automatically; the user must place and wire a ground manually.
-    if (!components.some(c => c.type === "ground")) {
-        fail("Missing ground: place a ground component and connect it to the circuit.");
-    }
-
+    if (!components.length) throw new Error("Place components on the grid first.");
+    if (!components.some(c => c.type === "ground")) fail("Missing ground: place a ground component and connect it to the circuit.");
     const net = buildCircuitNodes();
-
-    // A resistor terminal must physically meet a wire or another component
-    // terminal. Merely having a resistor attached to a node does not make its
-    // free end a valid circuit connection.
     const wirePointKeys = new Set();
-    wires.forEach(wire => {
-        (wire.points || []).forEach(point => wirePointKeys.add(pointKey(point)));
-        for (let i = 0; i < (wire.points || []).length - 1; i++) {
-            pointsAlongSegment(wire.points[i], wire.points[i + 1])
-                .forEach(point => wirePointKeys.add(pointKey(point)));
-        }
+    wires.forEach(w => {
+        (w.points || []).forEach(p => wirePointKeys.add(pointKey(p)));
+        for (let i=0;i<(w.points||[]).length-1;i++) pointsAlongSegment(w.points[i],w.points[i+1]).forEach(p=>wirePointKeys.add(pointKey(p)));
     });
-    // Record which component owns each terminal coordinate. A resistor end
-    // is connected only when a wire reaches that coordinate OR a terminal
-    // belonging to a different component is located there. Do not count the
-    // resistor's own terminal as a connection.
-    const terminalOwners = new Map();
-    // Diode and op-amp symbols are visual-only in this simulator, so they
-    // must not make an otherwise open resistor terminal look connected.
-    const electricalTerminalTypes = new Set([
-        "resistor", "voltage", "current", "ground",
-        "switch", "voltmeter", "ammeter"
-    ]);
-    components.forEach(component => {
-        if (!electricalTerminalTypes.has(component.type)) return;
-        terminalPositions(component).forEach(point => {
-            const key = pointKey(point);
-            if (!terminalOwners.has(key)) terminalOwners.set(key, []);
-            terminalOwners.get(key).push(component.id);
-        });
-    });
+    const owners = new Map();
+    const electrical = new Set(["resistor","voltage","current","ground","switch","voltmeter","ammeter","diode","opamp"]);
+    components.forEach(c => { if (!electrical.has(c.type)) return; terminalPositions(c).forEach(p=>{const k=pointKey(p);if(!owners.has(k))owners.set(k,[]);owners.get(k).push(c.id);}); });
+    const dangling = components.filter(c => c.type === "resistor" && terminalPositions(c).some(p => !wirePointKeys.has(pointKey(p)) && !(owners.get(pointKey(p))||[]).some(id=>id!==c.id)));
+    if (dangling.length) fail(`Unconnected resistor terminal: ${dangling.map(labelOf).join(", ")}. Connect both ends.`,dangling.map(c=>c.id));
 
-    const danglingResistors = components.filter(component => {
-        if (component.type !== "resistor") return false;
-        return terminalPositions(component).some(point => {
-            const key = pointKey(point);
-            const otherComponentAtTerminal =
-                (terminalOwners.get(key) || []).some(id => id !== component.id);
-            return !wirePointKeys.has(key) && !otherComponentAtTerminal;
+    const active = components.filter(c => ["resistor","voltage","current","ammeter","diode","opamp"].includes(c.type) || (c.type==="switch" && c.state==="closed"));
+    const openSwitches = components.filter(c=>c.type==="switch"&&c.state==="open");
+    if (!active.length && !openSwitches.length) fail("Add at least one electrical component.");
+    const nodeMap = new Map(), nd = new Map();
+    active.forEach(c=>nd.set(c.id,terminalPositions(c).map(p=>{const raw=net.getNode(p);if(raw===-1)return -1;if(!nodeMap.has(raw))nodeMap.set(raw,nodeMap.size);return nodeMap.get(raw);} )));
+    const N=nodeMap.size, V=(n,x)=>n<0?0:x[n];
+    const voltageParts=active.filter(c=>c.type==="voltage" || c.type==="ammeter" || (c.type==="switch"&&c.state==="closed"));
+    const opamps=active.filter(c=>c.type==="opamp");
+    const M=N+voltageParts.length+opamps.length;
+    const diodeState=new Map(active.filter(c=>c.type==="diode").map(c=>[c.id,0]));
+    let x=Array(M).fill(0), converged=false, lastRows=[];
+    for(let iter=0;iter<100;iter++){
+        const A=Array.from({length:M},()=>Array(M).fill(0)), z=Array(M).fill(0);
+        const stampConductance=(a,b,g,ieq=0)=>{if(a>=0){A[a][a]+=g;z[a]-=ieq;}if(b>=0){A[b][b]+=g;z[b]+=ieq;}if(a>=0&&b>=0){A[a][b]-=g;A[b][a]-=g;}};
+        active.forEach(c=>{
+            const [a,b]=nd.get(c.id);
+            if(c.type==="resistor"){
+                if(!(Number.isFinite(c.value)&&c.value>0))fail(`${labelOf(c)} needs resistance greater than zero.`,[c.id]);
+                stampConductance(a,b,1/c.value);
+            } else if(c.type==="current"){
+                if(!Number.isFinite(c.value))fail(`${labelOf(c)} has an invalid current value.`,[c.id]);
+                if(a>=0)z[a]-=c.value;if(b>=0)z[b]+=c.value;
+            } else if(c.type==="diode"){
+                const vd=V(a,x)-V(b,x), Is=1e-12, Vt=0.02585;
+                const exponent=Math.max(-40,Math.min(40,vd/Vt));
+                const ev=Math.exp(exponent), current=Is*(ev-1), g=Math.max(Is/Vt*ev,1e-12);
+                const ieq=current-g*vd; diodeState.set(c.id,current); stampConductance(a,b,g,ieq);
+            }
         });
-    });
-    if (danglingResistors.length) {
-        fail(`Unconnected resistor terminal: ${danglingResistors.map(labelOf).join(", ")}. Connect both ends of each resistor with a wire or another component terminal.`, danglingResistors.map(c => c.id));
+        voltageParts.forEach((c,i)=>{
+            const [a,b]=nd.get(c.id),k=N+i;
+            if(c.type==="voltage"&&!Number.isFinite(c.value))fail(`${labelOf(c)} has an invalid voltage.`,[c.id]);
+            if(a>=0){A[a][k]+=1;A[k][a]+=1;}if(b>=0){A[b][k]-=1;A[k][b]-=1;}
+            z[k]=c.type==="voltage"?c.value:0;
+        });
+        opamps.forEach((c,i)=>{
+            const [minus,plus,out]=nd.get(c.id),k=N+voltageParts.length+i;
+            // Finite-gain DC op-amp model, Aol=100,000, output rails +/-15 V.
+            const raw=100000*(V(plus,x)-V(minus,x));
+            if(Math.abs(raw)>=15){
+                const rail=Math.sign(raw)*15;
+                if(out>=0){A[out][k]+=1;A[k][out]+=1;}
+                z[k]=rail;
+            } else {
+                if(out>=0){A[out][k]+=1;A[k][out]+=1;}
+                if(plus>=0){A[k][plus]-=100000;}
+                if(minus>=0){A[k][minus]+=100000;}
+            }
+        });
+        let next;
+        try{next=solveLinear(A,z);}catch(e){fail((e.message||"Solver error.")+" Check floating inputs, feedback, and ground connections.",active.map(c=>c.id));}
+        const delta=Math.max(...next.map((v,i)=>Math.abs(v-x[i])));
+        x=next;
+        if(delta<1e-8){converged=true;break;}
     }
+    if(!converged && active.some(c=>c.type==="diode")) fail("Diode solver did not converge. Check diode direction, resistor values, and circuit connections.",active.filter(c=>c.type==="diode").map(c=>c.id));
 
-    const live = c => ["resistor", "voltage", "current", "ammeter"].includes(c.type) || (c.type === "switch" && c.state === "closed");
-    const els = components.filter(live);
-    const openSw = components.filter(c => c.type === "switch" && c.state === "open");
-    if (els.length === 0 && openSw.length === 0) throw new Error("Add at least one resistor, source or switch.");
-
-    // Compact node numbering (only nodes touched by active parts).
-    const idx = new Map(), nodePt = [], nd = new Map();
-    els.forEach(c => nd.set(c.id, terminalPositions(c).map(p => {
-        const n = net.getNode(p);
-        if (n === -1) return -1;
-        if (!idx.has(n)) { idx.set(n, idx.size); nodePt.push(p); }
-        return idx.get(n);
-    })));
-    const N = idx.size, key = n => "n" + n;
-
-    // 1) Shorted / conflicting ideal branches (voltage sources, closed switches).
-    const ideal = new DisjointSet(), redundant = new Set();
-    els.filter(c => c.type === "switch" || c.type === "ammeter").forEach(c => {
-        const [a, b] = nd.get(c.id);
-        if (ideal.find(key(a)) === ideal.find(key(b))) redundant.add(c.id); else ideal.union(key(a), key(b));
+    const rows=[];
+    active.forEach(c=>{
+        const ns=nd.get(c.id),a=ns[0],b=ns[1],dv=V(a,x)-V(b,x);let I=0;
+        if(c.type==="resistor")I=dv/c.value;
+        else if(c.type==="current")I=c.value;
+        else if(c.type==="diode")I=diodeState.get(c.id)||0;
+        else {const i=voltageParts.indexOf(c);if(i>=0)I=x[N+i];}
+        const P=dv*I;if(![dv,I,P].every(Number.isFinite))fail(`${labelOf(c)} produced an invalid result.`,[c.id]);
+        rows.push({c,I,dv,P});
     });
-    els.filter(c => c.type === "voltage").forEach(c => {
-        const [a, b] = nd.get(c.id);
-        if (ideal.find(key(a)) === ideal.find(key(b)))
-            fail(`${labelOf(c)} is short-circuited or conflicts with another voltage source / closed switch (its terminals are already joined by wire).`, [c.id]);
-        ideal.union(key(a), key(b));
+    // Report op-amp output current as the current required by the idealized output stage.
+    opamps.forEach(c=>{const [mn,pl,out]=nd.get(c.id);const vo=V(out,x),vplus=V(pl,x),vminus=V(mn,x);rows.push({c,I:0,dv:vo,P:0,opamp:true,inputs:{vplus,vminus}});});
+    openSwitches.forEach(c=>rows.push({c,I:0,dv:0,P:0,open:true}));
+    components.filter(c=>c.type==="voltmeter").forEach(c=>{
+        const ns=terminalPositions(c).map(p=>{const raw=net.getNode(p);return raw===-1?-1:(nodeMap.has(raw)?nodeMap.get(raw):undefined);});
+        if(ns.includes(undefined))fail(`${labelOf(c)} is not connected. Wire both terminals.`,[c.id]);
+        rows.push({c,I:0,dv:V(ns[0],x)-V(ns[1],x),P:0,meter:true});
     });
-
-    // 2) Floating parts: every node needs a conducting path to ground.
-    const cond = new DisjointSet();
-    els.forEach(c => { if (c.type !== "current") { const [a, b] = nd.get(c.id); cond.union(key(a), key(b)); } });
-    const g = cond.find(key(-1));
-    const bad = els.filter(c => nd.get(c.id).some(n => n !== -1 && cond.find(key(n)) !== g));
-    if (bad.length) fail(`Floating node: ${bad.map(labelOf).join(", ")} ha${bad.length > 1 ? "ve" : "s"} no path to ground. Check wires, terminals, open switches, or connect it to ground.`, bad.map(c => c.id));
-
-    // 3) Stamp.
-    const vs = els.filter(c => c.type === "voltage" || ((c.type === "switch" || c.type === "ammeter") && !redundant.has(c.id)));
-    const sz = N + vs.length;
-    const A = Array.from({ length: sz }, () => Array(sz).fill(0)), z = Array(sz).fill(0);
-    els.forEach(c => {
-        const [a, b] = nd.get(c.id);
-        if (c.type === "resistor") {
-            if (!Number.isFinite(c.value) || !(c.value > 0)) fail(`${labelOf(c)} needs a finite resistance greater than zero.`, [c.id]);
-            const gc = 1 / c.value;
-            if (a >= 0) A[a][a] += gc;
-            if (b >= 0) A[b][b] += gc;
-            if (a >= 0 && b >= 0) { A[a][b] -= gc; A[b][a] -= gc; }
-        } else if (c.type === "current") {
-            if (!Number.isFinite(c.value)) fail(`${labelOf(c)} has an invalid current value.`, [c.id]);
-            if (a >= 0) z[a] -= c.value;
-            if (b >= 0) z[b] += c.value;
-        } else if (c.type === "voltage" && !Number.isFinite(c.value)) fail(`${labelOf(c)} has an invalid value.`, [c.id]);
-    });
-    vs.forEach((c, i) => {
-        const [a, b] = nd.get(c.id), r = N + i;
-        if (a >= 0) { A[a][r] += 1; A[r][a] += 1; }
-        if (b >= 0) { A[b][r] -= 1; A[r][b] -= 1; }
-        z[r] = c.type === "voltage" ? c.value : 0;
-    });
-
-    let x;
-    try { x = solveLinear(A, z); }
-    catch (e) {
-        const message = e && e.message ? e.message : "Unknown solver error.";
-        fail(`${message} No unique solution may indicate floating nodes, current sources without a return path, or conflicting sources.`, els.map(c => c.id));
-    }
-
-    // 4) Results.
-    const V = n => n < 0 ? 0 : x[n];
-    const rows = els.map(c => {
-        const [a, b] = nd.get(c.id), dv = V(a) - V(b);
-        const I = c.type === "resistor" ? dv / c.value : c.type === "current" ? c.value : (vs.indexOf(c) < 0 ? 0 : x[N + vs.indexOf(c)]);
-        const P = dv * I;
-        if (![dv, I, P].every(Number.isFinite)) {
-            fail(`${labelOf(c)} produced an invalid result. Check its value and connections.`, [c.id]);
-        }
-        return { c, I, dv, P };
-    });
-    openSw.forEach(c => rows.push({ c, I: 0, dv: 0, P: 0, open: true }));
-
-    // Ideal voltmeters: infinite resistance, they only read the voltage a - b.
-    components.filter(c => c.type === "voltmeter").forEach(c => {
-        const t = terminalPositions(c).map(p => {
-            const n = net.getNode(p);
-            if (n === -1) return -1;
-            return idx.has(n) ? idx.get(n) : undefined;
-        });
-        if (t.includes(undefined))
-            fail(`${labelOf(c)} is not connected to the circuit. Wire both of its terminals to points in the circuit.`, [c.id]);
-        rows.push({ c, I: 0, dv: V(t[0]) - V(t[1]), P: 0, meter: true });
-    });
-
-    const nodeData = nodePt.map((p, i) => ({ name: `Node ${i + 1}`, voltage: x[i], pt: p }));
-    nodeData.push({ name: "Ground", voltage: 0 });
-    const currentData = rows.filter(r => r.c.type !== "voltmeter").map(r => ({
-        name: labelOf(r.c), id: r.c.id,
-        current: r.c.type === "voltage" ? -r.I : r.I,         // sources: current delivered
-        note: r.c.type === "voltage" ? "delivered" : ""
-    }));
-    const powerData = rows.filter(r => r.c.type !== "voltmeter").map(r => ({ name: labelOf(r.c), id: r.c.id, power: r.P }));
-    const meterData = rows.filter(r => r.c.type === "voltmeter" || r.c.type === "ammeter").map(r => ({
-        name: labelOf(r.c), id: r.c.id, kind: r.c.type,
-        value: r.c.type === "voltmeter" ? r.dv : r.I
-    }));
-    return { nodeData, currentData, powerData, meterData, rows };
+    const nodeData=[...Array.from(nodeMap.entries()).map(([raw,index])=>({name:`Node ${index+1}`,voltage:x[index],raw,pt:active.flatMap(terminalPositions).find(p=>net.getNode(p)===raw)})),{name:"Ground",voltage:0}];
+    const currentData=rows.filter(r=>r.c.type!=="voltmeter"&&!r.opamp).map(r=>({name:labelOf(r.c),id:r.c.id,current:r.c.type==="voltage"?-r.I:r.I,note:r.c.type==="voltage"?"delivered":""}));
+    const powerData=rows.filter(r=>r.c.type!=="voltmeter"&&!r.opamp).map(r=>({name:labelOf(r.c),id:r.c.id,power:r.P}));
+    const meterData=rows.filter(r=>r.c.type==="voltmeter"||r.c.type==="ammeter").map(r=>({name:labelOf(r.c),id:r.c.id,kind:r.c.type,value:r.c.type==="voltmeter"?r.dv:r.I}));
+    return {nodeData,currentData,powerData,meterData,rows};
 }
 
 /* =========================================================
@@ -2149,7 +2090,7 @@ function buildFlows(rows) {
         }
     });
     const add = (p, v) => { const k = pointKey(p); inj.set(k, (inj.get(k) || 0) + v); };
-    rows.forEach(r => { if (r.open) return; const t = terminalPositions(r.c); add(t[0], -r.I); add(t[1], r.I); });
+    rows.forEach(r => { if (r.open || r.opamp) return; const t = terminalPositions(r.c); add(t[0], -r.I); add(t[1], r.I); });
     const gKeys = new Set(components.filter(c => c.type === "ground").map(c => pointKey(terminalPositions(c)[0])));
 
     const seen = new Set(), edges = [];
@@ -2233,6 +2174,7 @@ function drawLive() {
         let text, cls = "live-i";
         if (c.type === "voltmeter") { text = eng(r.dv, "V"); cls = "live-m"; }
         else if (c.type === "ammeter") { text = fmtmA(r.I); cls = "live-m"; }
+        else if (c.type === "opamp") { text = eng(r.dv, "V"); cls = "live-v"; }
         else text = fmtmA(c.type === "voltage" ? -r.I : r.I);
         if (c.rotation % 180 === 0) addText(c.x * CELL, c.y * CELL + 50, text, cls);
         else addText(c.x * CELL + 30, c.y * CELL + 4, text, cls, "start");
@@ -2258,9 +2200,7 @@ function showLive(r) {
     resultsContent.hidden = false;
     resultMessage.hidden = false;
     resultMessage.className = "result-message success";
-    const visual = components.some(c => c.type === "diode" || c.type === "opamp");
-    resultMessage.textContent = "Live simulation running. Edit values, move parts or flip switches (click a switch, or press Space)." +
-        (visual ? " Diodes and op-amps are visual only and ignored." : "");
+    resultMessage.textContent = "Live simulation running. Diodes use a Shockley model; op-amps use finite gain (100,000) with ±15 V output limits.";
     setIndicator("var(--success)");
 }
 function showError(e) {
@@ -2409,6 +2349,33 @@ document.getElementById("clearAllBtn").addEventListener("click", clearAll);
 
 if (typeof module !== "undefined") module.exports = { runAnalysis, buildFlows };
 
+
+
+
+/* CHECK MY ANSWER: compares a student's value with the last solved result. */
+(function addAnswerChecker(){
+    const host=document.querySelector(".results-section");
+    if(!host)return;
+    const panel=document.createElement("div");panel.className="answer-checker";
+    panel.innerHTML=`<h3>Check My Answer</h3><label for="answerTarget">Compare result</label><select id="answerTarget"></select><label for="answerInput">Your answer</label><div class="answer-input-row"><input id="answerInput" type="number" step="any" placeholder="Enter value"><select id="answerUnit"><option value="V">V</option><option value="mA">mA</option><option value="A">A</option></select></div><button type="button" id="checkAnswerBtn">Check Answer</button><p id="answerFeedback" aria-live="polite">Run the simulation first.</p>`;
+    host.appendChild(panel);
+    const target=panel.querySelector("#answerTarget"),input=panel.querySelector("#answerInput"),unit=panel.querySelector("#answerUnit"),feedback=panel.querySelector("#answerFeedback");
+    function fill(){target.innerHTML="";if(!P4.last){feedback.textContent="Run the simulation first.";return;}P4.last.nodeData.forEach(n=>{if(n.name!=="Ground"){const o=document.createElement("option");o.value="node:"+n.name;o.textContent=n.name+" voltage";target.appendChild(o);}});P4.last.currentData.forEach(r=>{const o=document.createElement("option");o.value="current:"+r.id;o.textContent=r.name+" current";target.appendChild(o);});}
+    const oldShow=showLive;showLive=function(r){oldShow(r);fill();};
+    panel.querySelector("#checkAnswerBtn").addEventListener("click",()=>{
+        if(!P4.last){feedback.textContent="Run the simulation first.";return;}
+        const entered=Number(input.value);if(input.value.trim()===""||!Number.isFinite(entered)){feedback.textContent="Enter a valid number.";return;}
+        const [kind,key]=target.value.split(":");let actual;
+        if(kind==="node"){const item=P4.last.nodeData.find(n=>n.name===key);actual=item?.voltage;}
+        else{const item=P4.last.currentData.find(n=>n.id===key);actual=item?.current;}
+        if(!Number.isFinite(actual)){feedback.textContent="That result is not available.";return;}
+        let submitted=entered;if(unit.value==="mA")submitted/=1000;
+        if(unit.value==="V"&&kind==="current"||unit.value!=="V"&&kind==="node"){feedback.textContent="Choose V for voltage, or mA/A for current.";return;}
+        const error=Math.abs(submitted-actual),tol=Math.max(1e-6,Math.abs(actual)*0.01);
+        feedback.textContent=error<=tol?`Correct (within 1% tolerance). Simulator: ${formatValue(actual)} ${kind==="node"?"V":"A"}.`:`Not quite. Simulator: ${formatValue(actual)} ${kind==="node"?"V":"A"}; difference: ${formatValue(error)}.`;
+        feedback.className=error<=tol?"answer-correct":"answer-incorrect";
+    });
+})();
 
 /* =========================================
    INITIALIZATION

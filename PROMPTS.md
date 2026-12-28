@@ -289,3 +289,19 @@ Known limitations:
 
 Task: Using only the facts above and the code, write a clear README
 section describing the testing and fixes. Use simple English.
+**Replace and improve the existing Delete feature in my DC Circuit Studio project.**
+
+Requirements:
+
+1. When I select a component and click the Delete button or press the Delete key, that component must be deleted.
+2. All wires connected to that component must also be automatically deleted.
+3. No disconnected wire segments or leftover connection points should remain.
+4. If I delete a component, the circuit should update immediately.
+5. The Undo feature must restore the deleted component and all its connected wires.
+6. The Delete feature must work with every component type, including resistors, voltage sources, current sources, switches, diodes, op-amps, ground, and meters.
+7. If nothing is selected, Delete should not accidentally remove anything.
+8. Do not break existing features such as wiring, simulation, Save/Load, Rotate, Undo/Redo, and current animations.
+9. Do not redesign the UI or change unrelated code.
+10. Modify my existing JavaScript file rather than creating a new simulator from scratch.
+
+**Important:** First inspect my existing JavaScript code and identify the current Delete functionality. Then make the smallest necessary changes. Finally, provide the complete updated JavaScript file and explain how to test the Delete and Undo features.

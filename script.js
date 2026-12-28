@@ -1,4 +1,4 @@
-    /* =========================================
+     /* =========================================
    DC CIRCUIT STUDIO
    Main JavaScript
 ========================================= */
@@ -1214,6 +1214,21 @@ function deleteSelected() {
 
         saveHistory();
 
+        // Remove wires whose endpoints are attached to the deleted component.
+        // This prevents orphaned wires from remaining on the canvas.
+        const component = components.find(item => item.id === selectedId);
+        if (component) {
+            const terminalKeys = new Set(
+                terminalPositions(component).map(pointKey)
+            );
+            wires = wires.filter(wire => {
+                if (!Array.isArray(wire.points) || wire.points.length < 2) return true;
+                const first = wire.points[0];
+                const last = wire.points[wire.points.length - 1];
+                return !terminalKeys.has(pointKey(first)) && !terminalKeys.has(pointKey(last));
+            });
+        }
+
         components = components.filter(
             item => item.id !== selectedId
         );
@@ -1350,10 +1365,15 @@ document.getElementById("saveBtn")
 
         const data = {
             project: "DC Circuit Studio",
-            version: "1.1",
+            version: "1.2",
             savedAt: new Date().toISOString(),
             components,
-            wires
+            wires,
+            // Preserve the last successful answer with the saved circuit.
+            // The simulation is restored as a result snapshot, not as a running animation.
+            results: (typeof P4 !== "undefined" && P4.last)
+                ? JSON.parse(JSON.stringify(P4.last))
+                : null
         };
 
         const blob = new Blob(
@@ -1462,9 +1482,17 @@ function validateCircuitFile(data) {
         };
     });
 
+    let savedResults = null;
+    if (data.results && typeof data.results === "object") {
+        const requiredArrays = ["nodeData", "currentData", "powerData", "meterData", "rows"];
+        const validSnapshot = requiredArrays.every(key => Array.isArray(data.results[key]));
+        if (validSnapshot) savedResults = data.results;
+    }
+
     return {
         components: importedComponents,
-        wires: importedWires
+        wires: importedWires,
+        results: savedResults
     };
 }
 
@@ -1484,6 +1512,9 @@ document.getElementById("loadInput")
                 const data = JSON.parse(reader.result);
                 const imported = validateCircuitFile(data);
 
+                if (typeof P4 !== "undefined" && P4.live) {
+                    stopSimulation("Loading saved circuit.");
+                }
                 saveHistory();
 
                 components = imported.components;
@@ -1494,9 +1525,27 @@ document.getElementById("loadInput")
 
                 renderAll();
                 updateProperties();
-                clearResults();
 
-                setStatus("Circuit loaded successfully.");
+                // Restore the saved answer snapshot when one exists.
+                if (typeof P4 !== "undefined") {
+                    P4.live = false;
+                    P4.last = imported.results;
+                    P4.flag = new Set();
+                    stopDots();
+                    gLabels.innerHTML = "";
+                    if (P4.last) {
+                        showLive(P4.last);
+                        resultMessage.textContent = "Saved simulation results restored. Run the simulation to resume live updates.";
+                    } else {
+                        clearResults();
+                    }
+                } else {
+                    clearResults();
+                }
+
+                setStatus(imported.results
+                    ? "Circuit and saved simulation results loaded successfully."
+                    : "Circuit loaded. No saved simulation results were found; run the simulation to calculate answers.");
 
             } catch (error) {
 
@@ -2352,6 +2401,49 @@ if (typeof module !== "undefined") module.exports = { runAnalysis, buildFlows };
 
 
 
+
+/* ---------- Optional browser-session recovery ---------- */
+const RECOVERY_KEY = "dcCircuitStudioRecoveryV12";
+function saveRecoverySnapshot() {
+    try {
+        const snapshot = {
+            components,
+            wires,
+            results: (typeof P4 !== "undefined" && P4.last)
+                ? JSON.parse(JSON.stringify(P4.last))
+                : null
+        };
+        localStorage.setItem(RECOVERY_KEY, JSON.stringify(snapshot));
+    } catch (error) {
+        // Browser storage may be unavailable or full; the normal JSON Save still works.
+    }
+}
+function restoreRecoverySnapshot() {
+    try {
+        const raw = localStorage.getItem(RECOVERY_KEY);
+        if (!raw) return false;
+        const snapshot = validateCircuitFile(JSON.parse(raw));
+        if (!snapshot.components.length && !snapshot.wires.length) return false;
+        components = snapshot.components;
+        wires = snapshot.wires;
+        selectedId = null;
+        selectedWireId = null;
+        renderAll();
+        updateProperties();
+        if (snapshot.results && typeof P4 !== "undefined") {
+            P4.last = snapshot.results;
+            showLive(P4.last);
+            resultMessage.textContent = "Recovered circuit and last saved results from this browser.";
+        } else {
+            clearResults();
+        }
+        setStatus("Previous circuit recovered from this browser.");
+        return true;
+    } catch (error) {
+        return false;
+    }
+}
+
 /* CHECK MY ANSWER: compares a student's value with the last solved result. */
 (function addAnswerChecker(){
     const host=document.querySelector(".results-section");
@@ -2385,5 +2477,22 @@ renderAll();
 updateProperties();
 updateZoom();
 clearResults();
+const _renderAllRecovery = renderAll;
+renderAll = function () {
+    _renderAllRecovery();
+    saveRecoverySnapshot();
+};
+restoreRecoverySnapshot();
 
-setStatus("Ready. Select a component to begin.");
+// Keep a lightweight recovery copy after circuit edits and successful live calculations.
+const _saveHistoryRecovery = saveHistory;
+saveHistory = function () {
+    _saveHistoryRecovery();
+    saveRecoverySnapshot();
+};
+const _liveRefreshRecovery = liveRefresh;
+liveRefresh = function () {
+    _liveRefreshRecovery();
+    if (P4.last) saveRecoverySnapshot();
+};
+window.addEventListener("beforeunload", saveRecoverySnapshot);

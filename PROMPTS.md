@@ -305,3 +305,72 @@ Requirements:
 10. Modify my existing JavaScript file rather than creating a new simulator from scratch.
 
 **Important:** First inspect my existing JavaScript code and identify the current Delete functionality. Then make the smallest necessary changes. Finally, provide the complete updated JavaScript file and explain how to test the Delete and Undo features.
+ ADD OP-AMP OUTPUT VOLTAGE (Vo) TO THE CIRCUIT SIMULATOR
+=======================================================
+
+ROLE
+You are an experienced JavaScript developer with a working knowledge of
+analog circuit analysis.
+
+OBJECTIVE
+Extend my circuit simulator so the results panel reports the output voltage
+(Vo) of each op-amp accurately and clearly.
+
+CONTEXT
+- Stack: HTML, CSS and JavaScript (current script attached)
+- Op-amp model: finite gain of 100,000, default supply rails of +12 V and -12 V
+
+REQUIREMENTS
+1. Show Vo (output pin to ground) for every op-amp, labelled U1, U2 and so on.
+2. Indicate when Vo is saturated at +V or -V, using that op-amp's supply values.
+3. Let "Check My Answer" compare a value with Vo.
+4. Keep existing features working and change only what is needed.
+
+TEST CASES
+1. Voltage follower
+   Setup:    12 V divider: 6k, 3k, 1k, 1k, 1k ohm
+   Expected: 6, 3, 2, 1 V
+
+2. Inverting amplifier
+   Setup:    1 V input, Rin 1k ohm, Rf 1k / 5k / 10k ohm
+   Expected: -1, -5, -10 V
+
+3. Non-inverting amplifier
+   Setup:    3 V input, 1k ohm to ground, Rf 1k / 2k / 3k ohm
+   Expected: 6, 9, 12 V
+
+4. Summing amplifier
+   Setup:    9 V and 1 V through 1k ohm each, Rf 1k ohm
+   Expected: -10 V
+
+5. Summing amplifier, saturated
+   Setup:    As case 4, with 4 V instead of 1 V
+   Expected: -12 V
+
+6. Difference amplifier
+   Setup:    9 V to + via a 470/470 ohm divider, 3 V to - via 1k ohm, Rf 1k ohm
+   Expected: 6 V
+
+CONSTRAINTS
+- Read the attached code before changing it.
+- Follow the existing naming, structure and coding style.
+- Do not add libraries or frameworks.
+- State any assumption you make.
+
+ACCEPTANCE CRITERIA
+- Every test case is within 0.01 V of the expected value.
+- A circuit without an op-amp shows no Vo section.
+- The script runs without syntax or runtime errors.
+
+DELIVERABLES
+- The full updated script as a file
+- Expected and actual Vo for each test case
+- A short note on what changed and what could not be tested
+
+RELEASE (after all tests pass)
+1. Add a GitHub Pages link to the README.
+2. Commit the changes.
+3. Tag the commit v1.0 and push both.
+4. Confirm that the link opens the simulator.
+
+If you cannot access the repository, provide the exact steps instead.

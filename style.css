@@ -1,4 +1,4 @@
-   :root {
+    :root {
     --bg: #f3f5f9;
     --panel: #ffffff;
     --text: #202938;
@@ -544,10 +544,22 @@ button {
 }
 
 .opamp-svg {
-    width: 100px;
-    height: 64px;
+    width: 80px;
+    height: 80px;
     overflow: visible;
 }
+
+/* The op-amp body is 4 grid cells wide and high. Its three pin centres
+   coincide exactly with grid coordinates used by terminalPositions(). */
+.component[data-type="opamp"] {
+    width: 80px;
+    height: 80px;
+}
+.component[data-type="opamp"] .component-name-tag { top: 82px; }
+.component[data-type="opamp"] .component-value-tag { bottom: 78px; }
+.terminal-opamp-minus { left: -4px; top: 16px; }
+.terminal-opamp-plus { left: -4px; top: 56px; }
+.terminal-opamp-out { left: 76px; top: 36px; }
 
 .opamp-library-symbol {
     font-size: 28px;
@@ -887,8 +899,14 @@ button {
 .tool-button.clear-all { border-color: var(--danger); color: var(--danger); }
 .tool-button.clear-all:hover { background: var(--danger); color: #fff; border-color: var(--danger); }
 .meter-help { color: var(--muted); font-size: 10px; line-height: 1.5; margin: 6px 4px 0; }
-/* Added component terminals and Check My Answer */
-.terminal-opamp-plus { top: 46px; left: 6px; }
+/* Op-amp supply controls and Check My Answer */
+.opamp-rail-section { margin: 12px 0; padding: 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg); }
+.opamp-rail-section[hidden] { display: none; }
+.opamp-rail-section label { display:block; margin: 7px 0 4px; color:var(--muted); font-size:11px; }
+.opamp-rail-input { display:flex; align-items:center; gap:6px; }
+.opamp-rail-input input { width:100%; min-width:0; padding:8px; border:1px solid var(--border); border-radius:5px; background:var(--panel); color:var(--text); }
+.opamp-rail-input span { color:var(--muted); font-size:11px; }
+.opamp-rail-section small { display:block; margin-top:7px; color:var(--muted); font-size:10px; line-height:1.4; }
 .answer-checker { border-top: 1px solid var(--border); margin-top: 18px; padding-top: 14px; }
 .answer-checker label { display:block; color:var(--muted); font-size:11px; margin:8px 0 5px; }
 .answer-checker select, .answer-checker input { width:100%; min-width:0; padding:9px; border:1px solid var(--border); border-radius:6px; background:var(--bg); color:var(--text); font-size:12px; }

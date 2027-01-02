@@ -1,4 +1,4 @@
-     /* =========================================
+      /* =========================================
    DC CIRCUIT STUDIO
    Main JavaScript
 ========================================= */
@@ -144,8 +144,9 @@ const componentInfo = {
         name: "Operational Amplifier",
         unit: "",
         defaultValue: 0,
+        // Pin coordinates match the 80x80 SVG: IN− (-2,-1), IN+ (-2,+1), OUT (+2,0).
         terminals: [
-            { x: -2, y: 0 },
+            { x: -2, y: -1 },
             { x: -2, y: 1 },
             { x: 2, y: 0 }
         ]
@@ -359,7 +360,8 @@ function addComponent(type, point) {
         y: point.y,
         rotation: 0,
         value: info.defaultValue,
-        state: "closed"
+        state: "closed",
+        ...(type === "opamp" ? { supplyPositive: 12, supplyNegative: -12 } : {})
     };
 
     components.push(component);
@@ -591,11 +593,11 @@ function componentSymbolHTML(component) {
 
         case "opamp":
             return `
-                <svg class="opamp-svg" viewBox="0 0 100 64" aria-label="Operational amplifier">
-                    <path d="M32 5 L32 59 L82 32 Z" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
-                    <path d="M0 18 H32 M0 46 H32 M82 32 H100" stroke="currentColor" stroke-width="2.2" fill="none"/>
-                    <text x="39" y="22" font-size="13" font-weight="bold" fill="currentColor">−</text>
-                    <text x="39" y="49" font-size="13" font-weight="bold" fill="currentColor">+</text>
+                <svg class="opamp-svg" viewBox="0 0 80 80" aria-label="Operational amplifier">
+                    <path d="M20 5 L20 75 L70 40 Z" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
+                    <path d="M0 20 H20 M0 60 H20 M70 40 H80" stroke="currentColor" stroke-width="2.2" fill="none"/>
+                    <text x="25" y="24" font-size="13" font-weight="bold" fill="currentColor">−</text>
+                    <text x="25" y="64" font-size="13" font-weight="bold" fill="currentColor">+</text>
                 </svg>
             `;
 
@@ -614,6 +616,7 @@ function renderComponents() {
 
         element.className = "component";
         element.dataset.id = component.id;
+        element.dataset.type = component.type;
 
         if (component.id === selectedId) {
             element.classList.add("selected");
@@ -647,9 +650,8 @@ function renderComponents() {
                 return "";
             }
             if (component.type === "opamp") {
-                const pos = ["terminal-left", "terminal-left", "terminal-right"][index];
-                const vertical = index === 0 ? "" : (index === 1 ? " terminal-opamp-plus" : " terminal-opamp-out");
-                return `<span class="terminal-dot ${pos}${vertical}" style="${index===1?"top:46px;left:6px;":""}${index===2?"top:28px;right:6px;left:auto;":""}"></span>`;
+                const pinClass = ["terminal-opamp-minus", "terminal-opamp-plus", "terminal-opamp-out"][index];
+                return `<span class="terminal-dot ${pinClass}"></span>`;
             }
 
             const side = index === 0 ? "terminal-left" : "terminal-right";
@@ -1111,6 +1113,25 @@ function updateProperties() {
     valueSection.hidden = !hasValue;
     switchSection.hidden = component.type !== "switch";
 
+    let railSection = document.getElementById("opampRailSection");
+    if (!railSection) {
+        railSection = document.createElement("div");
+        railSection.id = "opampRailSection";
+        railSection.className = "opamp-rail-section";
+        railSection.innerHTML = `
+            <label for="opampPositiveRail">Positive supply (+V)</label>
+            <div class="opamp-rail-input"><input id="opampPositiveRail" type="number" min="0.1" step="0.1"><span>V</span></div>
+            <label for="opampNegativeRail">Negative supply (−V)</label>
+            <div class="opamp-rail-input"><input id="opampNegativeRail" type="number" max="-0.1" step="0.1"><span>V</span></div>
+            <small>Output is limited to these supply rails.</small>`;
+        valueSection.insertAdjacentElement("afterend", railSection);
+    }
+    railSection.hidden = component.type !== "opamp";
+    if (component.type === "opamp") {
+        document.getElementById("opampPositiveRail").value = component.supplyPositive ?? 12;
+        document.getElementById("opampNegativeRail").value = component.supplyNegative ?? -12;
+    }
+
     if (hasValue) {
         componentValue.value = component.type === "current"
             ? Number((component.value * 1000).toPrecision(10))
@@ -1153,6 +1174,22 @@ document.getElementById("applyBtn")
             saveHistory();
 
             component.value = value;
+        }
+
+        if (component.type === "opamp") {
+            const positive = Number(document.getElementById("opampPositiveRail").value);
+            const negative = Number(document.getElementById("opampNegativeRail").value);
+            if (!Number.isFinite(positive) || !Number.isFinite(negative) || positive <= 0 || negative >= 0) {
+                alert("Enter a positive +V rail and a negative −V rail (for example +12 and −12).");
+                return;
+            }
+            if (positive <= negative) {
+                alert("The positive supply must be greater than the negative supply.");
+                return;
+            }
+            saveHistory();
+            component.supplyPositive = positive;
+            component.supplyNegative = negative;
         }
 
         if (component.type === "switch") {
@@ -1452,7 +1489,11 @@ function validateCircuitFile(data) {
             y: snapGrid(Number(item.y)),
             rotation: ((Math.round(rotation / 90) * 90) % 360 + 360) % 360,
             value,
-            state: item.state === "open" ? "open" : "closed"
+            state: item.state === "open" ? "open" : "closed",
+            ...(item.type === "opamp" ? {
+                supplyPositive: Number.isFinite(Number(item.supplyPositive)) && Number(item.supplyPositive) > 0 ? Number(item.supplyPositive) : 12,
+                supplyNegative: Number.isFinite(Number(item.supplyNegative)) && Number(item.supplyNegative) < 0 ? Number(item.supplyNegative) : -12
+            } : {})
         };
     });
 
@@ -2079,12 +2120,14 @@ function runAnalysis() {
         });
         opamps.forEach((c,i)=>{
             const [minus,plus,out]=nd.get(c.id),k=N+voltageParts.length+i;
-            // Finite-gain DC op-amp model, Aol=100,000, output rails +/-15 V.
+            // Finite-gain DC op-amp model with per-component configurable supply rails.
             const raw=100000*(V(plus,x)-V(minus,x));
-            if(Math.abs(raw)>=15){
-                const rail=Math.sign(raw)*15;
+            const positiveRail = Number(c.supplyPositive ?? 12);
+            const negativeRail = Number(c.supplyNegative ?? -12);
+            const saturatedRail = raw >= positiveRail ? positiveRail : (raw <= negativeRail ? negativeRail : null);
+            if(saturatedRail !== null){
                 if(out>=0){A[out][k]+=1;A[k][out]+=1;}
-                z[k]=rail;
+                z[k]=saturatedRail;
             } else {
                 if(out>=0){A[out][k]+=1;A[k][out]+=1;}
                 if(plus>=0){A[k][plus]-=100000;}
@@ -2233,9 +2276,31 @@ function drawLive() {
 }
 
 /* ---------- results panel ---------- */
+/* Op-amp output voltage Vo (output pin measured to ground). */
+function showOpampOutputs(r) {
+    let section = document.getElementById("opampSection");
+    if (!section) {
+        section = document.createElement("div");
+        section.id = "opampSection";
+        section.innerHTML = '<h3>Op-Amp Output (Vo)</h3><div id="opampResults"></div>';
+        resultsContent.prepend(section);
+    }
+    const list = section.querySelector("#opampResults");
+    list.innerHTML = "";
+    const opampRows = r.rows.filter(row => row.opamp);
+    section.hidden = !opampRows.length;
+    opampRows.forEach(row => {
+        const high = Number(row.c.supplyPositive ?? 12);
+        const low = Number(row.c.supplyNegative ?? -12);
+        const state = row.dv >= high - 1e-6 ? " (saturated at +V)"
+            : row.dv <= low + 1e-6 ? " (saturated at −V)" : "";
+        addResultRow(list, `${labelOf(row.c)} Vo`, eng(row.dv, "V") + state);
+    });
+}
 function setIndicator(color) { document.querySelector(".result-indicator").style.background = color; }
 function showLive(r) {
     nodeResults.innerHTML = currentResults.innerHTML = powerResults.innerHTML = meterResults.innerHTML = "";
+    showOpampOutputs(r);
     meterSection.hidden = !r.meterData.length;
     r.meterData.forEach(m => addResultRow(meterResults, m.name, m.kind === "voltmeter" ? eng(m.value, "V") : fmtmA(m.value)));
     r.nodeData.forEach(n => addResultRow(nodeResults, n.name, eng(n.voltage, "V")));
@@ -2249,7 +2314,7 @@ function showLive(r) {
     resultsContent.hidden = false;
     resultMessage.hidden = false;
     resultMessage.className = "result-message success";
-    resultMessage.textContent = "Live simulation running. Diodes use a Shockley model; op-amps use finite gain (100,000) with ±15 V output limits.";
+    resultMessage.textContent = "Live simulation running. Diodes use a Shockley model; op-amps use finite gain (100,000) and clip at their supply rails.";
     setIndicator("var(--success)");
 }
 function showError(e) {
@@ -2452,19 +2517,20 @@ function restoreRecoverySnapshot() {
     panel.innerHTML=`<h3>Check My Answer</h3><label for="answerTarget">Compare result</label><select id="answerTarget"></select><label for="answerInput">Your answer</label><div class="answer-input-row"><input id="answerInput" type="number" step="any" placeholder="Enter value"><select id="answerUnit"><option value="V">V</option><option value="mA">mA</option><option value="A">A</option></select></div><button type="button" id="checkAnswerBtn">Check Answer</button><p id="answerFeedback" aria-live="polite">Run the simulation first.</p>`;
     host.appendChild(panel);
     const target=panel.querySelector("#answerTarget"),input=panel.querySelector("#answerInput"),unit=panel.querySelector("#answerUnit"),feedback=panel.querySelector("#answerFeedback");
-    function fill(){target.innerHTML="";if(!P4.last){feedback.textContent="Run the simulation first.";return;}P4.last.nodeData.forEach(n=>{if(n.name!=="Ground"){const o=document.createElement("option");o.value="node:"+n.name;o.textContent=n.name+" voltage";target.appendChild(o);}});P4.last.currentData.forEach(r=>{const o=document.createElement("option");o.value="current:"+r.id;o.textContent=r.name+" current";target.appendChild(o);});}
+    function fill(){target.innerHTML="";if(!P4.last){feedback.textContent="Run the simulation first.";return;}P4.last.nodeData.forEach(n=>{if(n.name!=="Ground"){const o=document.createElement("option");o.value="node:"+n.name;o.textContent=n.name+" voltage";target.appendChild(o);}});P4.last.currentData.forEach(r=>{const o=document.createElement("option");o.value="current:"+r.id;o.textContent=r.name+" current";target.appendChild(o);});P4.last.rows.filter(r=>r.opamp).forEach(r=>{const o=document.createElement("option");o.value="vo:"+r.c.id;o.textContent=labelOf(r.c)+" Vo";target.appendChild(o);});}
     const oldShow=showLive;showLive=function(r){oldShow(r);fill();};
     panel.querySelector("#checkAnswerBtn").addEventListener("click",()=>{
         if(!P4.last){feedback.textContent="Run the simulation first.";return;}
         const entered=Number(input.value);if(input.value.trim()===""||!Number.isFinite(entered)){feedback.textContent="Enter a valid number.";return;}
         const [kind,key]=target.value.split(":");let actual;
         if(kind==="node"){const item=P4.last.nodeData.find(n=>n.name===key);actual=item?.voltage;}
+        else if(kind==="vo"){actual=P4.last.rows.find(r=>r.opamp&&r.c.id===key)?.dv;}
         else{const item=P4.last.currentData.find(n=>n.id===key);actual=item?.current;}
         if(!Number.isFinite(actual)){feedback.textContent="That result is not available.";return;}
         let submitted=entered;if(unit.value==="mA")submitted/=1000;
-        if(unit.value==="V"&&kind==="current"||unit.value!=="V"&&kind==="node"){feedback.textContent="Choose V for voltage, or mA/A for current.";return;}
+        if((unit.value==="V")===(kind==="current")){feedback.textContent="Choose V for voltage, or mA/A for current.";return;}
         const error=Math.abs(submitted-actual),tol=Math.max(1e-6,Math.abs(actual)*0.01);
-        feedback.textContent=error<=tol?`Correct (within 1% tolerance). Simulator: ${formatValue(actual)} ${kind==="node"?"V":"A"}.`:`Not quite. Simulator: ${formatValue(actual)} ${kind==="node"?"V":"A"}; difference: ${formatValue(error)}.`;
+        feedback.textContent=error<=tol?`Correct (within 1% tolerance). Simulator: ${formatValue(actual)} ${kind==="current"?"A":"V"}.`:`Not quite. Simulator: ${formatValue(actual)} ${kind==="current"?"A":"V"}; difference: ${formatValue(error)}.`;
         feedback.className=error<=tol?"answer-correct":"answer-incorrect";
     });
 })();

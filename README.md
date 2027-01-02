@@ -4,6 +4,15 @@ Open the repository
 Run dc circuit simulator 
 set your values 
 click test
+# DC Circuit Studio
+
+## Live Demo
+
+ https://shariqfarrukh87-ctrl.github.io/Dc-Circuit-Simulator/
+
+## Version
+
+v1.0
 # DC Circuit Studio – DC Circuit Simulator
 
 ## Project Overview
